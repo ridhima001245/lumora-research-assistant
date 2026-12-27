@@ -13,10 +13,6 @@ RAG Pipeline
 📊
 Explainable A
 
-📷 Screenshots
-![Extraction and Ingestion](screenshots/Screenshot 2026-12-27 224526.png)
-
-
 📘 How It Works
 
 1. Users enter a research topic or query through the LUMORA interface.
