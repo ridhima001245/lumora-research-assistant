@@ -1,0 +1,455 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>LUMORA - LLM-Based Research Assistant</title>
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Lucide Icons -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <!-- Marked for markdown parsing -->
+  <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap');
+    body { font-family: 'Inter', sans-serif; }
+    code, pre { font-family: 'JetBrains Mono', monospace; }
+    .prose h1 { font-size: 1.5rem; font-weight: 700; margin-top: 1rem; margin-bottom: 0.5rem; }
+    .prose h2 { font-size: 1.25rem; font-weight: 600; margin-top: 1rem; margin-bottom: 0.5rem; color: #1e293b; }
+    .prose h3 { font-size: 1.1rem; font-weight: 600; margin-top: 0.75rem; margin-bottom: 0.25rem; color: #334155; }
+    .prose p { margin-bottom: 0.75rem; line-height: 1.6; }
+    .prose ul { list-style-type: disc; margin-left: 1.5rem; margin-bottom: 0.75rem; }
+    .prose table { width: 100%; border-collapse: collapse; margin-top: 1rem; margin-bottom: 1rem; font-size: 0.875rem; }
+    .prose th, .prose td { border: 1px solid #e2e8f0; padding: 8px 12px; text-align: left; }
+    .prose th { background-color: #f8fafc; font-weight: 600; }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-900 min-h-screen flex flex-col">
+
+  <!-- TOP APP HEADER -->
+  <header class="bg-white border-b border-slate-200 sticky top-0 z-50 shadow-sm">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex justify-between items-center h-16">
+      <div class="flex items-center space-x-3">
+        <div class="w-10 h-10 rounded-xl bg-gradient-to-tr from-indigo-600 to-violet-500 flex items-center justify-center text-white shadow-md shadow-indigo-100">
+          <i data-lucide="sparkles" class="w-5 h-5"></i>
+        </div>
+        <div>
+          <div class="flex items-center space-x-2">
+            <h1 class="text-xl font-bold tracking-tight text-slate-900">LUMORA</h1>
+            <span class="text-xs font-semibold px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-200">v1.0 • RAG + XAI</span>
+          </div>
+          <p class="text-xs text-slate-500">LLM-Based Research Assistant & Gap Finder</p>
+        </div>
+      </div>
+
+      <!-- Project Selector & Actions -->
+      <div class="flex items-center space-x-3">
+        <div class="flex items-center space-x-2 bg-slate-100 px-3 py-1.5 rounded-lg border border-slate-200">
+          <i data-lucide="folder-git-2" class="w-4 h-4 text-slate-500"></i>
+          <span class="text-xs font-medium text-slate-600">Project:</span>
+          <select id="project-select" class="bg-transparent text-sm font-semibold text-slate-800 focus:outline-none cursor-pointer">
+            <option value="">Loading projects...</option>
+          </select>
+        </div>
+
+        <button id="btn-seed-sample" title="Pre-load benchmark papers from synopsis" class="inline-flex items-center space-x-1.5 text-xs font-medium bg-indigo-50 text-indigo-700 hover:bg-indigo-100 px-3 py-2 rounded-lg border border-indigo-200 transition">
+          <i data-lucide="book-open-check" class="w-4 h-4"></i>
+          <span>Seed Benchmark Papers</span>
+        </button>
+
+        <button id="btn-new-project" class="inline-flex items-center space-x-1.5 text-xs font-medium bg-slate-900 text-white hover:bg-slate-800 px-3 py-2 rounded-lg transition shadow-sm">
+          <i data-lucide="plus" class="w-4 h-4"></i>
+          <span>New Project</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- SUBHEADER / STATUS BAR -->
+  <div class="bg-slate-900 text-slate-300 text-xs py-2 px-4 border-b border-slate-800">
+    <div class="max-w-7xl mx-auto flex flex-wrap justify-between items-center gap-2">
+      <div class="flex items-center space-x-4">
+        <div class="flex items-center space-x-1.5">
+          <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+          <span>Database: <strong id="status-db" class="text-white">Connecting...</strong></span>
+        </div>
+        <div class="flex items-center space-x-1.5">
+          <span class="w-2 h-2 rounded-full bg-blue-400"></span>
+          <span>Vector Store: <strong id="status-vector" class="text-white">SBERT / Cosine</strong></span>
+        </div>
+        <div class="flex items-center space-x-1.5">
+          <span class="w-2 h-2 rounded-full bg-purple-400"></span>
+          <span>Inference: <strong id="status-llm" class="text-white">Academic RAG Engine</strong></span>
+        </div>
+      </div>
+      <div class="flex items-center space-x-4">
+        <span>Indexed Papers: <strong id="stat-papers" class="text-white font-mono">0</strong></span>
+        <span>Vector Chunks: <strong id="stat-chunks" class="text-white font-mono">0</strong></span>
+        <span>Active Gaps: <strong id="stat-gaps" class="text-white font-mono">0</strong></span>
+      </div>
+    </div>
+  </div>
+
+  <!-- NAVIGATION TABS -->
+  <div class="bg-white border-b border-slate-200 sticky top-16 z-40">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      <nav class="flex space-x-8 -mb-px" aria-label="Tabs">
+        <button onclick="switchTab('papers')" id="tab-btn-papers" class="tab-btn active border-indigo-600 text-indigo-600 py-3.5 px-1 border-b-2 font-medium text-sm flex items-center space-x-2">
+          <i data-lucide="file-text" class="w-4 h-4"></i>
+          <span>1. Paper Ingestion & Extraction</span>
+        </button>
+        <button onclick="switchTab('companion')" id="tab-btn-companion" class="tab-btn border-transparent text-slate-500 hover:text-slate-700 hover:border-slate-300 py-3.5 px-1 border-b-2 font-medium text-sm flex items-center space-x-2">
+          <i data-lucide="message-square-quote" class="w-4 h-4"></i>
+          <span>2. Research AI Companion (RAG)</span>
+        </button>
+        <button onclick="switchTab('review')" id="tab-btn-review" class="tab-btn border-transparent text-slate-500 hover:text-slate-700 hover:border-slate-300 py-3.5 px-1 border-b-2 font-medium text-sm flex items-center space-x-2">
+          <i data-lucide="layout-grid" class="w-4 h-4"></i>
+          <span>3. Literature Review Generator</span>
+        </button>
+        <button onclick="switchTab('gaps')" id="tab-btn-gaps" class="tab-btn border-transparent text-slate-500 hover:text-slate-700 hover:border-slate-300 py-3.5 px-1 border-b-2 font-medium text-sm flex items-center space-x-2">
+          <i data-lucide="search-check" class="w-4 h-4"></i>
+          <span>4. Explainable Gap Finder (XAI)</span>
+        </button>
+        <button onclick="switchTab('assistant')" id="tab-btn-assistant" class="tab-btn border-transparent text-slate-500 hover:text-slate-700 hover:border-slate-300 py-3.5 px-1 border-b-2 font-medium text-sm flex items-center space-x-2">
+          <i data-lucide="feather" class="w-4 h-4"></i>
+          <span>5. Research Paper Assistant</span>
+        </button>
+      </nav>
+    </div>
+  </div>
+
+  <!-- MAIN VIEW CONTAINER -->
+  <main class="flex-1 max-w-7xl w-full mx-auto p-4 sm:p-6 lg:p-8">
+
+    <!-- TAB 1: PAPERS INGESTION -->
+    <div id="tab-papers" class="tab-content space-y-6">
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <!-- Upload Card -->
+        <div class="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-4">
+          <div class="flex items-center space-x-2 text-slate-900 font-semibold text-base">
+            <i data-lucide="upload-cloud" class="w-5 h-5 text-indigo-600"></i>
+            <h3>Ingest Academic Paper (PDF)</h3>
+          </div>
+          <p class="text-xs text-slate-500">
+            Upload PDF preprints or publications. The system executes layout extraction, parses canonical sections (Objectives, Methodology, Limitations, Future Work), and generates dense vector embeddings.
+          </p>
+
+          <form id="upload-paper-form" class="space-y-3">
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Select PDF File</label>
+              <input type="file" id="pdf-file-input" accept=".pdf" class="block w-full text-xs text-slate-500 file:mr-3 file:py-2 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-indigo-50 file:text-indigo-700 hover:file:bg-indigo-100 cursor-pointer border border-slate-200 rounded-lg p-1.5" required>
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Paper Title (Optional override)</label>
+              <input type="text" id="paper-title-input" placeholder="Extracted automatically if blank" class="w-full text-xs px-3 py-2 border border-slate-200 rounded-lg focus:outline-none focus:ring-1 focus:ring-indigo-500">
+            </div>
+            <div class="grid grid-cols-2 gap-2">
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Authors</label>
+                <input type="text" id="paper-authors-input" placeholder="e.g. Smith et al." class="w-full text-xs px-3 py-2 border border-slate-200 rounded-lg focus:outline-none focus:ring-1 focus:ring-indigo-500">
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Year</label>
+                <input type="number" id="paper-year-input" placeholder="2026" class="w-full text-xs px-3 py-2 border border-slate-200 rounded-lg focus:outline-none focus:ring-1 focus:ring-indigo-500">
+              </div>
+            </div>
+            <button type="submit" id="btn-submit-paper" class="w-full py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-xs font-semibold transition flex items-center justify-center space-x-1.5 shadow-sm">
+              <i data-lucide="file-up" class="w-4 h-4"></i>
+              <span>Parse & Index Document</span>
+            </button>
+          </form>
+
+          <div class="pt-2 border-t border-slate-100 flex justify-between items-center text-xs text-slate-500">
+            <span>Don't have PDFs handy?</span>
+            <button onclick="document.getElementById('btn-seed-sample').click()" class="text-indigo-600 font-semibold hover:underline">Seed 5 benchmark papers</button>
+          </div>
+        </div>
+
+        <!-- Papers List -->
+        <div class="lg:col-span-2 bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-4">
+          <div class="flex justify-between items-center">
+            <div>
+              <h3 class="font-semibold text-slate-900 text-base">Indexed Research Corpus</h3>
+              <p class="text-xs text-slate-500">Current documents participating in RAG, review synthesis, and gap inference.</p>
+            </div>
+            <span id="papers-count-badge" class="px-2.5 py-1 bg-slate-100 text-slate-700 rounded-full text-xs font-semibold font-mono">0 papers</span>
+          </div>
+
+          <div id="papers-list-container" class="space-y-3 max-h-[550px] overflow-y-auto pr-1">
+            <div class="text-center py-12 text-slate-400 text-xs">
+              <i data-lucide="book-copy" class="w-10 h-10 mx-auto mb-2 opacity-50"></i>
+              No papers indexed in this project yet.<br>Click "Seed Benchmark Papers" above or upload a PDF to begin.
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- TAB 2: COMPANION (RAG) -->
+    <div id="tab-companion" class="tab-content hidden space-y-4">
+      <div class="grid grid-cols-1 lg:grid-cols-4 gap-6">
+        <!-- Chat Preset / Context Panel -->
+        <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm space-y-4">
+          <h4 class="font-semibold text-xs text-slate-900 uppercase tracking-wider flex items-center space-x-1.5">
+            <i data-lucide="lightbulb" class="w-4 h-4 text-amber-500"></i>
+            <span>Topic Exploration Presets</span>
+          </h4>
+          <div class="space-y-2 text-xs">
+            <button onclick="sendPresetQuery('What are the primary limitations and hallucination risks of automated literature review systems?')" class="w-full text-left p-2.5 rounded-lg border border-slate-200 hover:border-indigo-400 hover:bg-indigo-50/50 transition">
+              🚨 Limitations & Hallucination Risks in Review Systems
+            </button>
+            <button onclick="sendPresetQuery('Compare the methodologies and performance of RAG versus multi-agent frameworks in scientific assistance.')" class="w-full text-left p-2.5 rounded-lg border border-slate-200 hover:border-indigo-400 hover:bg-indigo-50/50 transition">
+              ⚖️ RAG vs Multi-Agent Frameworks
+            </button>
+            <button onclick="sendPresetQuery('What evaluation benchmarks are used, and why do ROUGE scores fail to evaluate synthesis factuality?')" class="w-full text-left p-2.5 rounded-lg border border-slate-200 hover:border-indigo-400 hover:bg-indigo-50/50 transition">
+              📊 Benchmark Limitations & Factuality Metrics
+            </button>
+            <button onclick="sendPresetQuery('Synthesize the common future work recommendations across the corpus.')" class="w-full text-left p-2.5 rounded-lg border border-slate-200 hover:border-indigo-400 hover:bg-indigo-50/50 transition">
+              🔮 Recurring Future Work Recommendations
+            </button>
+          </div>
+
+          <div class="pt-3 border-t border-slate-200">
+            <h4 class="font-semibold text-xs text-slate-900 uppercase tracking-wider mb-2">RAG Context Engine</h4>
+            <div class="text-xs text-slate-600 space-y-1.5 bg-slate-50 p-3 rounded-lg border border-slate-100">
+              <div class="flex justify-between"><span>Retriever:</span> <span class="font-mono text-slate-800">Top-5 Dense Chunks</span></div>
+              <div class="flex justify-between"><span>Grounding:</span> <span class="text-emerald-700 font-semibold">Strict Document Pinning</span></div>
+              <div class="flex justify-between"><span>Citation Mode:</span> <span class="text-indigo-700 font-semibold">[Author, Year]</span></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Chat Conversation View -->
+        <div class="lg:col-span-3 bg-white rounded-2xl border border-slate-200 shadow-sm flex flex-col h-[650px]">
+          <!-- Chat Messages Area -->
+          <div id="chat-messages-container" class="flex-1 p-6 overflow-y-auto space-y-4">
+            <div class="flex items-start space-x-3">
+              <div class="w-8 h-8 rounded-lg bg-indigo-600 flex items-center justify-center text-white flex-shrink-0">
+                <i data-lucide="bot" class="w-4 h-4"></i>
+              </div>
+              <div class="bg-slate-100 p-4 rounded-2xl rounded-tl-none max-w-2xl text-xs space-y-2 text-slate-800">
+                <p class="font-semibold text-slate-900">Hello! I am LUMORA, your AI Research Companion.</p>
+                <p>I assist you in querying research literature, understanding complex academic concepts, and retrieving verifiable evidence across your indexed papers. Type a query below or select a preset to explore.</p>
+              </div>
+            </div>
+          </div>
+
+          <!-- Chat Input Bar -->
+          <div class="p-4 border-t border-slate-200 bg-slate-50 rounded-b-2xl">
+            <form id="chat-form" class="flex items-center space-x-2">
+              <input type="text" id="chat-input" placeholder="Ask a research query grounded in literature (e.g. 'What datasets were evaluated?')..." class="flex-1 text-xs px-4 py-3 bg-white border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500 shadow-sm" required>
+              <button type="submit" id="btn-chat-send" class="px-4 py-3 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-semibold flex items-center space-x-1.5 transition shadow-sm">
+                <span>Send</span>
+                <i data-lucide="send" class="w-3.5 h-3.5"></i>
+              </button>
+            </form>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- TAB 3: LITERATURE REVIEW GENERATOR -->
+    <div id="tab-review" class="tab-content hidden space-y-6">
+      <div class="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
+        <div>
+          <h3 class="text-lg font-bold text-slate-900">Automated Literature Review & Synthesis</h3>
+          <p class="text-xs text-slate-500">Multi-document analysis synthesizing objectives, methodologies, datasets, findings, and limitations across all papers.</p>
+        </div>
+        <button id="btn-generate-review" class="px-4 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-semibold flex items-center space-x-2 transition shadow-sm">
+          <i data-lucide="wand-2" class="w-4 h-4"></i>
+          <span>Synthesize Literature Review</span>
+        </button>
+      </div>
+
+      <!-- Comparative Analysis Table Container -->
+      <div class="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-4">
+        <div class="flex items-center justify-between">
+          <div class="flex items-center space-x-2">
+            <i data-lucide="table" class="w-4 h-4 text-indigo-600"></i>
+            <h4 class="font-semibold text-sm text-slate-900">Table 1: Comparative Literature Analysis Matrix</h4>
+          </div>
+          <span class="text-xs text-slate-500">Corresponds to Section 2.5 of Synopsis</span>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-xs text-left border border-slate-200 rounded-lg">
+            <thead class="bg-slate-50 text-slate-700 uppercase font-semibold border-b border-slate-200">
+              <tr>
+                <th class="p-3">Reference</th>
+                <th class="p-3">Domain Focus</th>
+                <th class="p-3">Key Technologies</th>
+                <th class="p-3">Methodology Summary</th>
+                <th class="p-3">Reported Limitations</th>
+              </tr>
+            </thead>
+            <tbody id="matrix-table-body" class="divide-y divide-slate-100">
+              <tr>
+                <td colspan="5" class="p-6 text-center text-slate-400">
+                  No review synthesized yet. Click "Synthesize Literature Review" above.
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Markdown Synthesis View -->
+      <div class="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-4">
+        <div class="flex justify-between items-center border-b border-slate-100 pb-3">
+          <h4 class="font-semibold text-sm text-slate-900 flex items-center space-x-2">
+            <i data-lucide="file-text" class="w-4 h-4 text-indigo-600"></i>
+            <span id="review-title-heading">Synthesized Literature Document</span>
+          </h4>
+          <button id="btn-copy-review" class="text-xs text-slate-600 hover:text-indigo-600 flex items-center space-x-1">
+            <i data-lucide="copy" class="w-3.5 h-3.5"></i>
+            <span>Copy Markdown</span>
+          </button>
+        </div>
+        <div id="review-markdown-view" class="prose text-xs text-slate-700 max-w-none">
+          <p class="text-slate-400 italic">Synthesized document will appear here upon generation...</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- TAB 4: EXPLAINABLE GAP FINDER (XAI) -->
+    <div id="tab-gaps" class="tab-content hidden space-y-6">
+      <div class="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
+        <div>
+          <div class="flex items-center space-x-2">
+            <h3 class="text-lg font-bold text-slate-900">Explainable Research Gap Finder (XAI)</h3>
+            <span class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-100 text-emerald-800">Section 2.4 & 7.6</span>
+          </div>
+          <p class="text-xs text-slate-500">Uncovers implicit gaps across limitations, contradictions, and unexplored combinations with transparent evidence trails.</p>
+        </div>
+        <button id="btn-analyze-gaps" class="px-4 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-semibold flex items-center space-x-2 transition shadow-sm">
+          <i data-lucide="sparkles" class="w-4 h-4"></i>
+          <span>Discover Research Gaps</span>
+        </button>
+      </div>
+
+      <!-- XAI Framework Flow Indicator -->
+      <div class="bg-gradient-to-r from-indigo-900 via-slate-900 to-indigo-950 p-4 rounded-xl text-white text-xs flex flex-wrap items-center justify-between gap-4">
+        <div class="flex items-center space-x-2">
+          <span class="w-6 h-6 rounded-full bg-indigo-500/30 flex items-center justify-center font-bold">1</span>
+          <span>Corpus Limitations</span>
+        </div>
+        <i data-lucide="arrow-right" class="w-4 h-4 text-indigo-400"></i>
+        <div class="flex items-center space-x-2">
+          <span class="w-6 h-6 rounded-full bg-indigo-500/30 flex items-center justify-center font-bold">2</span>
+          <span>Cross-Paper Comparison</span>
+        </div>
+        <i data-lucide="arrow-right" class="w-4 h-4 text-indigo-400"></i>
+        <div class="flex items-center space-x-2">
+          <span class="w-6 h-6 rounded-full bg-indigo-500/30 flex items-center justify-center font-bold">3</span>
+          <span>Inferred Potential Gap</span>
+        </div>
+        <i data-lucide="arrow-right" class="w-4 h-4 text-indigo-400"></i>
+        <div class="flex items-center space-x-2 text-emerald-400 font-semibold">
+          <span class="w-6 h-6 rounded-full bg-emerald-500/30 flex items-center justify-center font-bold">4</span>
+          <span>XAI Evidence & Justification</span>
+        </div>
+      </div>
+
+      <!-- Research Gaps Cards Container -->
+      <div id="gaps-container" class="space-y-4">
+        <div class="text-center py-12 text-slate-400 text-xs bg-white rounded-2xl border border-slate-200">
+          <i data-lucide="search" class="w-10 h-10 mx-auto mb-2 opacity-50"></i>
+          No research gaps analyzed yet.<br>Click "Discover Research Gaps" to perform multi-document XAI inference.
+        </div>
+      </div>
+    </div>
+
+    <!-- TAB 5: RESEARCH PAPER ASSISTANT -->
+    <div id="tab-assistant" class="tab-content hidden space-y-6">
+      <div class="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
+        <div>
+          <h3 class="text-lg font-bold text-slate-900">Research Paper Assistant & Drafting</h3>
+          <p class="text-xs text-slate-500">Transforms literature analysis and identified gaps into structured IEEE/ACM conference sections with verified BibTeX.</p>
+        </div>
+        <div class="flex items-center space-x-2">
+          <button id="btn-export-latex" class="px-3 py-2 bg-slate-100 hover:bg-slate-200 text-slate-800 rounded-lg text-xs font-semibold flex items-center space-x-1.5 transition">
+            <i data-lucide="download" class="w-4 h-4"></i>
+            <span>Export LaTeX (.tex)</span>
+          </button>
+          <button id="btn-export-bibtex" class="px-3 py-2 bg-slate-100 hover:bg-slate-200 text-slate-800 rounded-lg text-xs font-semibold flex items-center space-x-1.5 transition">
+            <i data-lucide="quote" class="w-4 h-4"></i>
+            <span>Export BibTeX (.bib)</span>
+          </button>
+          <button id="btn-generate-draft" class="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-xs font-semibold flex items-center space-x-1.5 transition shadow-sm">
+            <i data-lucide="file-plus" class="w-4 h-4"></i>
+            <span>Generate Full Draft</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-4 gap-6">
+        <!-- Draft Sections Navigator -->
+        <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm space-y-2 text-xs">
+          <h4 class="font-semibold text-slate-900 mb-2 uppercase tracking-wider text-[11px]">Academic Sections</h4>
+          <button onclick="switchDraftSection('abstract')" id="btn-sec-abstract" class="draft-sec-btn w-full text-left p-2.5 rounded-lg bg-indigo-50 text-indigo-700 font-semibold border border-indigo-200">
+            Abstract
+          </button>
+          <button onclick="switchDraftSection('intro')" id="btn-sec-intro" class="draft-sec-btn w-full text-left p-2.5 rounded-lg text-slate-700 hover:bg-slate-50 border border-transparent">
+            1. Introduction & Motivation
+          </button>
+          <button onclick="switchDraftSection('related')" id="btn-sec-related" class="draft-sec-btn w-full text-left p-2.5 rounded-lg text-slate-700 hover:bg-slate-50 border border-transparent">
+            2. Related Work
+          </button>
+          <button onclick="switchDraftSection('gaps_sec')" id="btn-sec-gaps_sec" class="draft-sec-btn w-full text-left p-2.5 rounded-lg text-slate-700 hover:bg-slate-50 border border-transparent">
+            3. Problem Formulation & Gaps
+          </button>
+          <button onclick="switchDraftSection('methodology')" id="btn-sec-methodology" class="draft-sec-btn w-full text-left p-2.5 rounded-lg text-slate-700 hover:bg-slate-50 border border-transparent">
+            4. Proposed Methodology
+          </button>
+          <button onclick="switchDraftSection('conclusion')" id="btn-sec-conclusion" class="draft-sec-btn w-full text-left p-2.5 rounded-lg text-slate-700 hover:bg-slate-50 border border-transparent">
+            5. Conclusion & Future Work
+          </button>
+          <button onclick="switchDraftSection('bibtex')" id="btn-sec-bibtex" class="draft-sec-btn w-full text-left p-2.5 rounded-lg text-slate-700 hover:bg-slate-50 border border-transparent">
+            References & BibTeX
+          </button>
+        </div>
+
+        <!-- Section Content Editor -->
+        <div class="lg:col-span-3 bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-4">
+          <div class="flex justify-between items-center">
+            <h4 id="draft-section-title" class="font-bold text-sm text-slate-900">Abstract</h4>
+            <span class="text-xs text-slate-400">Editable Markdown / Text</span>
+          </div>
+          <textarea id="draft-editor-textarea" rows="18" class="w-full text-xs font-mono p-4 border border-slate-200 rounded-xl focus:outline-none focus:ring-1 focus:ring-indigo-500 bg-slate-50/50" placeholder="Draft section content will appear here..."></textarea>
+          <div class="flex justify-end space-x-2">
+            <button id="btn-save-draft" class="px-4 py-2 bg-slate-900 hover:bg-slate-800 text-white rounded-lg text-xs font-semibold transition">
+              Save Section Updates
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+  </main>
+
+  <!-- MODAL: CREATE PROJECT -->
+  <div id="modal-project" class="fixed inset-0 bg-slate-900/40 backdrop-blur-sm z-50 flex items-center justify-center hidden">
+    <div class="bg-white rounded-2xl p-6 max-w-md w-full shadow-2xl space-y-4">
+      <div class="flex justify-between items-center">
+        <h3 class="font-bold text-slate-900 text-base">Create New Research Project</h3>
+        <button onclick="closeModal('modal-project')" class="text-slate-400 hover:text-slate-600"><i data-lucide="x" class="w-4 h-4"></i></button>
+      </div>
+      <form id="new-project-form" class="space-y-3">
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">Project Name</label>
+          <input type="text" id="new-proj-name" placeholder="e.g. LLM Multi-Document RAG Review" class="w-full text-xs px-3 py-2 border border-slate-200 rounded-lg focus:outline-none focus:ring-1 focus:ring-indigo-500" required>
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">Description (Optional)</label>
+          <textarea id="new-proj-desc" rows="3" placeholder="Brief outline of research goals..." class="w-full text-xs px-3 py-2 border border-slate-200 rounded-lg focus:outline-none focus:ring-1 focus:ring-indigo-500"></textarea>
+        </div>
+        <div class="flex justify-end space-x-2 pt-2">
+          <button type="button" onclick="closeModal('modal-project')" class="px-3 py-2 text-xs text-slate-600 hover:bg-slate-100 rounded-lg">Cancel</button>
+          <button type="submit" class="px-4 py-2 text-xs bg-indigo-600 text-white rounded-lg font-semibold hover:bg-indigo-700">Create Project</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>
