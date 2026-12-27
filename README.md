@@ -1,3 +1,20 @@
+✨ LUMORA
+AI-Powered Research Assistant
+🧠
+AI Companion
+🔍
+Semantic Search
+📚
+Literature Review
+💡
+Research Gaps
+🔗
+RAG Pipeline
+📊
+Explainable A
+
+📷 Screenshots
+
 📘 How It Works
 
 1. Users enter a research topic or query through the LUMORA interface.
